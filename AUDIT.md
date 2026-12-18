@@ -9,6 +9,15 @@ shipped as its own PR / commit so that progress is incremental and reviewable.
 > "FAANG for FAANG's sake"; every item either reduces real risk, improves
 > craftsmanship, or makes the artifact more durable for its actual purpose.
 
+> **Status, 2026-12-18.** Done: unit 1 (missing sources restored), 2 (README,
+> .gitignore), 3 (noindex meta; tweaks panel only with `?dev`), 7 (photos are
+> compressed to WebP at build time, 10.3 MB to 1.0 MB, and preloaded from JS)
+> and 12 (Vite build with ES modules plus `scripts/validate.mjs`). Deviations:
+> the build is multi-file rather than single-file because it deploys to GitHub
+> Pages, there is no JPEG fallback (every supported iPhone reads WebP), and no
+> robots.txt (a Pages project site can't serve one at the domain root). File
+> paths in the units below predate the move to `src/`.
+
 ## How to use this doc
 
 1. Work top-to-bottom. Tiers run **P0 → P3**. Each tier groups related work.

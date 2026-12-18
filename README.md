@@ -1,0 +1,73 @@
+# Mi Corazón
+
+A personal gift site: monthly love letters, photo memories, an interactive
+heart garden and a closing page. Spanish-first, built for an iPhone screen.
+
+Built with React and Vite. Deployed to GitHub Pages by
+`.github/workflows/deploy.yml` on every push to `main`.
+
+## Run it locally
+
+Needs Node 22 (see `.nvmrc`).
+
+```bash
+npm install
+npm run dev
+```
+
+Open the address it prints. Add `?dev` to the URL on the garden page to get
+the tweaks panel (palette, heart count, fireflies, language).
+
+## Add a letter
+
+Edit `src/data/letters.js` and add an entry to `LETTERS`:
+
+```js
+{
+  id: 'jun-2026',              // unique
+  date: 'June 4, 2026',        // shown on the card
+  monthLabel: 'Junio',         // big title on the card
+  title: 'Medio año más',
+  salutation: 'Mi amor,',      // optional
+  body: ['First paragraph.', 'Second paragraph.'],
+  spanish: ['Optional Spanish version, one string per paragraph.'],
+},
+```
+
+When a month in `UPCOMING` gets its real letter, remove it from `UPCOMING`.
+
+## Add a photo memory
+
+1. Put the original photo in `photos/` (JPEG, PNG or HEIC).
+2. Add an entry to `MEMORIES` in `src/data/memories.js` with `photo` set to
+   the file name, for example `photo: 'beach.jpeg'`.
+
+The build makes a compressed WebP copy of every photo automatically
+(`scripts/optimize-photos.mjs`), so originals can be full size.
+
+## Check before pushing
+
+```bash
+npm run build
+```
+
+This first runs `npm run check` (`scripts/validate.mjs`), which catches
+missing fields, bad dates, duplicate ids and photo names that don't exist.
+If it fails, the deploy fails too and the live site stays as it was.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `index.html` | Page shell (meta tags, root element) |
+| `src/main.jsx` | Entry point |
+| `src/classic/` | The scenes: welcome, cartas, recuerdos, jardín, siempre |
+| `src/data/` | Letters, memories, photo URL helper |
+| `src/styles.css` | Global styles and animations |
+| `photos/` | Original photos |
+| `scripts/` | Photo compression and data checks |
+
+## Privacy
+
+The page carries a `noindex` tag so search engines skip it. The repository
+itself is public on GitHub, so anyone who finds it can read the letters there.
