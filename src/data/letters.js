@@ -1,10 +1,13 @@
 // Letters archive — monthly love letters from Sept 2025 onward
 // Each letter is one card in a swipeable timeline.
+// `date` is the text shown on the card. `dateISO` (YYYY-MM-DD) places the
+// letter on the garden path; letters without it go at the end of the path.
 
 const LETTERS = [
   {
     id: 'oct-2025',
     date: 'Sep 28 – Oct 4, 2025',
+    dateISO: '2025-09-28',
     monthLabel: 'Octubre',
     title: 'Tu cumpleaños',
     body: [
@@ -15,6 +18,7 @@ const LETTERS = [
   {
     id: 'nov-2025',
     date: 'November 4, 2025',
+    dateISO: '2025-11-04',
     monthLabel: 'Noviembre',
     title: 'Un mes oficial',
     body: [
@@ -25,6 +29,7 @@ const LETTERS = [
   {
     id: 'dec-2025',
     date: 'December 4, 2025',
+    dateISO: '2025-12-04',
     monthLabel: 'Diciembre',
     title: 'Mi cariño',
     salutation: 'Mi amor,',
@@ -38,6 +43,7 @@ const LETTERS = [
   {
     id: 'christmas-2025',
     date: 'December 25, 2025',
+    dateISO: '2025-12-25',
     monthLabel: 'Navidad',
     title: 'Mi compromiso',
     salutation: 'Mi amor,',
@@ -50,6 +56,7 @@ const LETTERS = [
   {
     id: 'feb-2026',
     date: 'February 4, 2026',
+    dateISO: '2026-02-04',
     monthLabel: 'Febrero',
     title: 'Mi aire, mi sol, mi vida',
     salutation: 'Mi amor,',
@@ -63,6 +70,7 @@ const LETTERS = [
   {
     id: 'valentines-2026',
     date: 'February 14, 2026',
+    dateISO: '2026-02-14',
     monthLabel: 'San Valentín',
     title: '¿Quieres ser mi San Valentín?',
     salutation: 'Mi amor,',
@@ -85,6 +93,7 @@ const LETTERS = [
   {
     id: 'mar-2026',
     date: 'March 4, 2026',
+    dateISO: '2026-03-04',
     monthLabel: 'Marzo',
     title: 'A new chapter',
     body: [
@@ -96,6 +105,7 @@ const LETTERS = [
   {
     id: 'apr-2026',
     date: 'April 4, 2026',
+    dateISO: '2026-04-04',
     monthLabel: 'Abril',
     title: 'Half a year',
     salutation: 'Mi Corazón,',
@@ -111,6 +121,7 @@ const LETTERS = [
   {
     id: 'may-2026',
     date: 'May 4, 2026',
+    dateISO: '2026-05-04',
     monthLabel: 'Mayo',
     title: 'Una sola alma',
     salutation: 'Mi amor,',
