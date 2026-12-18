@@ -1,0 +1,7 @@
+node_modules/
+dist/
+# Generated from photos/ by scripts/optimize-photos.mjs
+public/photos/
+.DS_Store
+*.log
+.env*

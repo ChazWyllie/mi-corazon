@@ -1,5 +1,7 @@
 // CartasScene — swipeable archive of monthly love letters
 // Plus upcoming-month placeholders with countdown teasers.
+import React from 'react';
+import { LETTERS, UPCOMING } from '../data/letters.js';
 
 function daysUntil(dateStr) {
   // dateStr like "May 4, 2026"
@@ -332,4 +334,4 @@ const cartasBtn = {
   padding: 0, lineHeight: 1,
 };
 
-Object.assign(window, { CartasScene, LetterCard, UpcomingCard });
+export { CartasScene, LetterCard, UpcomingCard };

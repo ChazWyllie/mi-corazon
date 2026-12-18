@@ -1,4 +1,9 @@
 // Mi Corazón — main app component
+import React from 'react';
+import { CartasScene } from './cartas.jsx';
+import { HeartGardenScene } from './jardin.jsx';
+import { PetalLayer } from './petals.jsx';
+import { VELVET_BG, WelcomeScene, MemoriesScene, FinaleScene } from './scenes.jsx';
 
 const SCENES = ['welcome', 'cartas', 'memories', 'garden', 'finale'];
 const SCENE_LABELS = {
@@ -127,4 +132,4 @@ const arrowBtn = {
   boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
 };
 
-Object.assign(window, { MiCorazonApp });
+export { MiCorazonApp };

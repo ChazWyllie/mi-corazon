@@ -175,4 +175,4 @@ function BigLily({ size = 110, style = {} }) {
   );
 }
 
-Object.assign(window, { Flourish, CornerScroll, OrnateFrame, BigRose, BigTulip, BigLily });
+export { Flourish, CornerScroll, OrnateFrame, BigRose, BigTulip, BigLily };

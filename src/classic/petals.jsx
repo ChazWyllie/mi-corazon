@@ -1,5 +1,6 @@
 // Drifting petals, hearts, and sparkle particles
 // Painterly stylized rose petals & tulip/lily silhouettes falling gently
+import React from 'react';
 
 function Petal({ delay, duration, left, size, type, rotate, drift }) {
   // type: 'rose' | 'tulip' | 'lily' | 'heart'
@@ -165,4 +166,4 @@ function SparkleBurst({ x, y, onDone }) {
   );
 }
 
-Object.assign(window, { Petal, PetalLayer, SparkleBurst });
+export { Petal, PetalLayer, SparkleBurst };

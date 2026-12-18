@@ -1,0 +1,26 @@
+{
+  "name": "mi-corazon",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "photos": "node scripts/optimize-photos.mjs",
+    "check": "node scripts/validate.mjs",
+    "predev": "npm run photos",
+    "dev": "vite",
+    "prebuild": "npm run check && npm run photos",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/cormorant-garamond": "^5.3.1",
+    "@fontsource/pinyon-script": "^5.3.1",
+    "react": "~19.3.1",
+    "react-dom": "~19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "sharp": "^0.35.6",
+    "vite": "^8.4.4"
+  }
+}

@@ -145,4 +145,4 @@ const UPCOMING = [
   { id: 'oct-2026',     date: 'October 4, 2026',    monthLabel: 'Aniversario',  tease: 'un año juntos · nuestro aniversario' },
 ];
 
-Object.assign(window, { LETTERS, UPCOMING });
+export { LETTERS, UPCOMING };

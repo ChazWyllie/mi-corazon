@@ -1,6 +1,10 @@
 // HeartGardenScene v2 — rich interactive garden of love
 // Features: themed seasons, growing flowers from taps, love messages on tap,
 // long-press to bloom big, milestones, ambient firefly particles.
+import React from 'react';
+import { photoUrl } from '../data/photos.js';
+import { SparkleBurst } from './petals.jsx';
+import { useTweaks, TweaksPanel, TweakSection, TweakSlider, TweakToggle, TweakSelect } from './tweaks-panel.jsx';
 
 const LOVE_MESSAGES_ES = [
   'te amo', 'mi vida', 'mi amor', 'mi corazón', 'mi todo',
@@ -155,13 +159,20 @@ function Firefly({ delay, left, top, duration }) {
   );
 }
 
+// Live values the site has shipped with. The dev-only tweaks panel (open the
+// page with ?dev in the URL) can change them for the current visit.
+const GARDEN_DEFAULTS = {
+  theme: 'velvet',
+  heartCount: 40,
+  fireflies: true,
+  spanish: true,
+};
+
+const SHOW_TWEAKS = typeof location !== 'undefined' &&
+  new URLSearchParams(location.search).has('dev');
+
 function HeartGardenScene() {
-  const [t, setTweak] = useTweaks(window.__GARDEN_TWEAKS__ || {
-    theme: 'velvet',
-    heartCount: 18,
-    fireflies: true,
-    spanish: true,
-  });
+  const [t, setTweak] = useTweaks(GARDEN_DEFAULTS);
   const theme = GARDEN_THEMES[t.theme] || GARDEN_THEMES.velvet;
 
   const [bursts, setBursts] = React.useState([]);
@@ -392,7 +403,7 @@ function HeartGardenScene() {
         }}>
           <div style={{
             width: '100%', aspectRatio: '4/5',
-            background: `url(photos/jardin-card.jpeg) center/cover no-repeat`,
+            background: `url(${photoUrl('jardin-card.jpeg')}) center/cover no-repeat`,
             boxShadow: 'inset 0 0 30px rgba(0,0,0,0.4)',
           }} />
           <div style={{
@@ -484,8 +495,8 @@ function HeartGardenScene() {
         </div>
       </div>
 
-      {/* Tweaks panel */}
-      <TweaksPanel>
+      {/* Tweaks panel (dev only) */}
+      {SHOW_TWEAKS && <TweaksPanel defaultOpen>
         <TweakSection label="Theme" />
         <TweakSelect
           label="palette"
@@ -507,9 +518,9 @@ function HeartGardenScene() {
           label="spanish"
           value={t.spanish}
           onChange={v => setTweak('spanish', v)} />
-      </TweaksPanel>
+      </TweaksPanel>}
     </div>
   );
 }
 
-Object.assign(window, { HeartGardenScene, GARDEN_THEMES });
+export { HeartGardenScene, GARDEN_THEMES };
