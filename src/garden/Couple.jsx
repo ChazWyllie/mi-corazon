@@ -1,104 +1,71 @@
-// The two of you, as simple stand-in figures for now, and the walking logic.
-// She walks to wherever the path was tapped; he follows a step behind and
-// comes up beside her when she stops.
+// The two of you and the walking logic. She walks to wherever the path was
+// tapped; he follows a step behind. When she stops they stand side by side,
+// face what she is looking at, and hold hands.
 import React from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
+import { buildHer, buildHim, HER, HIM } from './characters.js';
+import { glowTexture } from './textures.js';
 
 const SPEED = 2.6; // meters per second
-const SIDE_GAP = 0.36; // each one's distance from the path center when side by side
+const WALK_LANE = 0.15; // each one's distance from the path center while walking
+const PAIR_GAP = 0.33; // each one's distance from the middle when standing together
+const REACH = { her: 0.25, him: 0.21 }; // inner arm angle when holding hands
+const FACE_TURN = 0.6; // how far they turn toward a station, 1 = fully
 
 const noop = () => null;
+const ease = (k) => k * k * (3 - 2 * k);
+const turn = (from, to, k) => {
+  const d = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  return from + d * k;
+};
 
-function Person({ height, skin, outfit, children, groupRef, armL, armR }) {
-  const body = height * 0.46;
-  return (
-    <group ref={groupRef}>
-      <mesh position={[0, body / 2 + 0.2, 0]} raycast={noop}>
-        <capsuleGeometry args={[0.2, body, 4, 10]} />
-        <meshStandardMaterial color={outfit} roughness={0.8} flatShading />
-      </mesh>
-      <mesh position={[0, height - 0.17, 0]} raycast={noop}>
-        <sphereGeometry args={[0.17, 14, 10]} />
-        <meshStandardMaterial color={skin} roughness={0.7} />
-      </mesh>
-      <group ref={armL} position={[-0.25, height * 0.72, 0]}>
-        <mesh position={[0, -0.24, 0]} raycast={noop}>
-          <capsuleGeometry args={[0.055, 0.38, 3, 6]} />
-          <meshStandardMaterial color={skin} roughness={0.7} />
-        </mesh>
-      </group>
-      <group ref={armR} position={[0.25, height * 0.72, 0]}>
-        <mesh position={[0, -0.24, 0]} raycast={noop}>
-          <capsuleGeometry args={[0.055, 0.38, 3, 6]} />
-          <meshStandardMaterial color={skin} roughness={0.7} />
-        </mesh>
-      </group>
-      {children}
-    </group>
-  );
+function Parts({ list }) {
+  return list.map(({ geo, mat }, i) => (
+    <mesh key={i} geometry={geo} material={mat} raycast={noop} />
+  ));
 }
 
-// Copper brown, shoulder length: a cap over the top and a fall of hair
-// around the back and sides, open at the face.
-function HerHair({ head }) {
+function Figure({ parts, dims, refs }) {
+  const [sx, sy] = dims.shoulder;
+  const [hx, hy] = dims.hip;
+  const shadow = React.useMemo(() => new THREE.MeshBasicMaterial({
+    color: '#000000', map: glowTexture(), transparent: true, opacity: 0.5, depthWrite: false,
+  }), []);
   return (
-    <group position={[0, head, 0]}>
-      <mesh raycast={noop}>
-        <sphereGeometry args={[0.185, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.42]} />
-        <meshStandardMaterial color="#8a4a2b" roughness={0.6} />
-      </mesh>
-      <mesh position={[0, -0.06, -0.01]} scale={[1, 1.35, 1]} raycast={noop}>
-        <sphereGeometry args={[0.2, 16, 10, Math.PI * 0.83, Math.PI * 1.34, 0.1, Math.PI * 0.62]} />
-        <meshStandardMaterial color="#7c4126" roughness={0.6} side={THREE.DoubleSide} />
+    <group ref={refs.root}>
+      <Parts list={parts.body} />
+      <group ref={refs.armL} position={[-sx, sy, 0]} rotation={[0, 0, -dims.armRest]}><Parts list={parts.armL} /></group>
+      <group ref={refs.armR} position={[sx, sy, 0]} rotation={[0, 0, dims.armRest]}><Parts list={parts.armR} /></group>
+      <group ref={refs.legL} position={[-hx, hy, 0]}><Parts list={parts.legL} /></group>
+      <group ref={refs.legR} position={[hx, hy, 0]}><Parts list={parts.legR} /></group>
+      <mesh ref={refs.shadow} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]} material={shadow} raycast={noop} renderOrder={-1}>
+        <planeGeometry args={[0.95, 0.95]} />
       </mesh>
     </group>
   );
 }
 
-// Black curly mushroom top with a low taper fade: curls on top and over
-// the forehead, short at the sides.
-function HisHair({ head }) {
-  const curls = React.useMemo(() => {
-    const out = [];
-    for (let ring = 0; ring < 3; ring++) {
-      const count = [1, 7, 11][ring];
-      const theta = [0, 0.55, 1.0][ring];
-      for (let i = 0; i < count; i++) {
-        const phi = (i / count) * Math.PI * 2 + ring;
-        // Lower in the front (fringe), higher at the back.
-        const front = Math.max(0, Math.cos(phi - Math.PI / 2));
-        const t = theta + front * 0.25 * (ring === 2 ? 1 : 0);
-        out.push([
-          Math.sin(t) * Math.cos(phi) * 0.19,
-          Math.cos(t) * 0.19 + 0.02,
-          Math.sin(t) * Math.sin(phi) * 0.19,
-        ]);
-      }
-    }
-    return out;
-  }, []);
-  return (
-    <group position={[0, head, 0]}>
-      {curls.map((p, i) => (
-        <mesh key={i} position={p} raycast={noop}>
-          <icosahedronGeometry args={[0.075, 0]} />
-          <meshStandardMaterial color="#141013" roughness={0.9} flatShading />
-        </mesh>
-      ))}
-    </group>
-  );
-}
+const useFigureRefs = () => ({
+  root: React.useRef(), armL: React.useRef(), armR: React.useRef(),
+  legL: React.useRef(), legR: React.useRef(), shadow: React.useRef(),
+});
 
 // walk: shared mutable state, read by the camera too.
 export function Couple({ walk, path, stations, onArrive, onNearest }) {
-  const her = React.useRef();
-  const him = React.useRef();
-  const herArms = [React.useRef(), React.useRef()];
-  const himArms = [React.useRef(), React.useRef()];
+  const herParts = React.useMemo(buildHer, []);
+  const himParts = React.useMemo(buildHim, []);
+  const her = useFigureRefs();
+  const him = useFigureRefs();
   const nearestId = React.useRef(null);
   const f = React.useMemo(() => ({}), []);
-  const prev = React.useMemo(() => ({ her: new THREE.Vector3(), him: new THREE.Vector3() }), []);
+  const fh = React.useMemo(() => ({}), []);
+  // pair: 0 walking, 1 standing together. side: which side she stands on.
+  const st = React.useMemo(() => ({
+    pair: 1, side: 1, face: null, wasMoving: true,
+    her: { x: 0, z: 0, ready: false, step: 0, hold: 0 },
+    him: { x: 0, z: 0, ready: false, step: 0, hold: 0 },
+  }), []);
 
   useFrame(({ clock }, dtRaw) => {
     const dt = Math.min(dtRaw, 0.05);
@@ -119,59 +86,107 @@ export function Couple({ walk, path, stations, onArrive, onNearest }) {
       if (node) onArrive(node);
     }
 
-    // Him: a step behind while walking, beside her when she stops.
-    const himTarget = w.moving ? w.s - w.dir * 0.95 : w.s - 0.05;
-    w.him += (himTarget - w.him) * (1 - Math.exp(-dt * (w.moving ? 5 : 2.5)));
-    w.lane += ((w.moving ? 0.15 : SIDE_GAP) - w.lane) * (1 - Math.exp(-dt * 3));
-
-    const place = (ref, s, lateral, arms, prevPos, isHer) => {
-      path.frameAt(Math.max(0, Math.min(path.endS, s)), f);
-      const x = f.x + f.rx * lateral;
-      const z = f.z + f.rz * lateral;
-      const g = ref.current;
-      if (!prevPos.ready) { prevPos.set(x, 0, z); prevPos.ready = true; }
-      const dx = x - prevPos.x;
-      const dz = z - prevPos.z;
-      const moved = Math.hypot(dx, dz);
-      let targetYaw = g.rotation.y;
-      if (moved > 0.002) {
-        targetYaw = Math.atan2(dx, dz);
-      } else if (isHer && w.facing != null) {
-        targetYaw = w.facing;
-      }
-      // Turn the short way round.
-      let dy = targetYaw - g.rotation.y;
-      dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-      g.rotation.y += dy * (1 - Math.exp(-dt * 8));
-      const step = moved / Math.max(dt, 1e-4) > 0.3;
-      const phase = t * 9 + (isHer ? 0 : 1.3);
-      g.position.set(x, step ? Math.abs(Math.sin(phase)) * 0.05 : 0, z);
-      const swing = step ? Math.sin(phase) * 0.45 : 0;
-      arms[0].current.rotation.x += (swing - arms[0].current.rotation.x) * 0.3;
-      arms[1].current.rotation.x += (-swing - arms[1].current.rotation.x) * 0.3;
-      prevPos.set(x, 0, z);
-    };
+    // Him: a step behind while walking, level with her when she stops.
+    // He never steps backward to make room: he waits until she is ahead.
+    let dh = (w.moving ? w.s - w.dir * 0.95 : w.s) - w.him;
+    if (w.moving && dh * w.dir < 0) dh = 0;
+    w.him += dh * (1 - Math.exp(-dt * (w.moving ? 5 : 2.5)));
 
     // When idle near a station she turns to look at it.
     let near = null;
     let nearD = 2.6;
-    for (const st of stations) {
-      const dd = Math.abs(st.s - w.s);
-      if (dd < nearD) { nearD = dd; near = st; }
+    for (const s of stations) {
+      const dd = Math.abs(s.s - w.s);
+      if (dd < nearD) { nearD = dd; near = s; }
     }
     // The camera frames a station only once she has arrived at it.
     const arrived = near && nearD < 1 && !w.moving;
     w.nearSide = arrived ? near.side : 0;
     w.nearKind = arrived ? near.kind : null;
+    path.frameAt(Math.max(0, Math.min(path.endS, w.s)), f);
     if (near && !w.moving) {
-      path.frameAt(w.s, f);
       w.facing = Math.atan2(near.x - f.x, near.z - f.z);
     } else {
       w.facing = null;
     }
 
-    place(her, w.s, w.lane, herArms, prev.her, true);
-    place(him, w.him, -w.lane, himArms, prev.him, false);
+    // Where each would be while walking: on the path, a little apart.
+    const herWX = f.x + f.rx * WALK_LANE;
+    const herWZ = f.z + f.rz * WALK_LANE;
+    path.frameAt(Math.max(0, Math.min(path.endS, w.him)), fh);
+    const himWX = fh.x - fh.rx * WALK_LANE;
+    const himWZ = fh.z - fh.rz * WALK_LANE;
+
+    // The way they face when standing together. At a station they turn
+    // most of the way toward it, not all the way, so the camera behind
+    // them still sees both of them side by side.
+    const ahead = Math.atan2(f.tx * w.dir, f.tz * w.dir);
+    const faceGoal = w.facing != null ? turn(Math.atan2(f.tx, f.tz), w.facing, FACE_TURN) : ahead;
+    if (st.face == null) st.face = faceGoal;
+    if (!w.moving) st.face = turn(st.face, faceGoal, 1 - Math.exp(-dt * 4));
+    // Each figure's local +x in the world when facing st.face.
+    const ox = Math.cos(st.face);
+    const oz = -Math.sin(st.face);
+    if (!w.moving && st.wasMoving) {
+      // Keep her on the side she is already on, so nobody walks round.
+      st.side = Math.sign((herWX - himWX) * ox + (herWZ - himWZ) * oz) || 1;
+    }
+    st.wasMoving = w.moving;
+    st.pair += ((w.moving ? 0 : 1) - st.pair) * (1 - Math.exp(-dt * (w.moving ? 6 : 2.2)));
+    const k = ease(Math.min(1, st.pair));
+
+    const herX = herWX + (f.x + ox * PAIR_GAP * st.side - herWX) * k;
+    const herZ = herWZ + (f.z + oz * PAIR_GAP * st.side - herWZ) * k;
+    const himX = himWX + (f.x - ox * PAIR_GAP * st.side - himWX) * k;
+    const himZ = himWZ + (f.z - oz * PAIR_GAP * st.side - himWZ) * k;
+
+    // Hands meet once they stand together. Her inner hand is the one
+    // toward him.
+    const holding = !w.moving && st.pair > 0.75 ? 1 : 0;
+    st.her.hold += (holding - st.her.hold) * (1 - Math.exp(-dt * (holding ? 3 : 10)));
+    st.him.hold = st.her.hold;
+
+    animate(her, st.her, herX, herZ, w.moving ? ahead : st.face, w.moving, true);
+    animate(him, st.him, himX, himZ, st.face, null, false);
+
+    function animate(refs, s, x, z, restYaw, forceStep, isHer) {
+      const g = refs.root.current;
+      if (!s.ready) { s.x = x; s.z = z; s.ready = true; g.rotation.y = restYaw; }
+      const dx = x - s.x;
+      const dz = z - s.z;
+      const speed = Math.hypot(dx, dz) / Math.max(dt, 1e-4);
+      const stepping = forceStep != null ? forceStep : speed > 0.35;
+      // Face the way they walk; when still, face the shared direction.
+      const yawGoal = stepping && speed > 0.05 && !isHer ? Math.atan2(dx, dz) : restYaw;
+      g.rotation.y = turn(g.rotation.y, yawGoal, 1 - Math.exp(-dt * 8));
+      s.step += ((stepping ? 1 : 0) - s.step) * (1 - Math.exp(-dt * 8));
+      const phase = t * 9 + (isHer ? 0 : 1.3);
+      const bob = Math.abs(Math.sin(phase)) * 0.045 * s.step;
+      g.position.set(x, bob, z);
+      refs.shadow.current.position.y = 0.015 - bob;
+      s.x = x; s.z = z;
+
+      const swing = Math.sin(phase) * s.step;
+      const dims = isHer ? HER : HIM;
+      const inner = (st.side > 0) === isHer ? refs.armL.current : refs.armR.current;
+      const innerSign = inner === refs.armL.current ? -1 : 1;
+      const reach = isHer ? REACH.her : REACH.him;
+      for (const [arm, sign, dir] of [[refs.armL.current, -1, 1], [refs.armR.current, 1, -1]]) {
+        const h = arm === inner ? s.hold : 0;
+        const restZ = sign * dims.armRest;
+        arm.rotation.z = restZ + (innerSign * reach - restZ) * h;
+        arm.rotation.x = swing * 0.45 * dir * (1 - h) - 0.12 * h;
+      }
+      if (isHer) {
+        // Feet peek out from under the dress, a little sway at the hips.
+        refs.legL.current.position.z = Math.sin(phase) * 0.11 * s.step;
+        refs.legR.current.position.z = -Math.sin(phase) * 0.11 * s.step;
+        g.rotation.z = Math.sin(phase) * 0.025 * s.step;
+      } else {
+        refs.legL.current.rotation.x = -swing * 0.5;
+        refs.legR.current.rotation.x = swing * 0.5;
+      }
+    }
 
     const id = near ? near.id : null;
     if (id !== nearestId.current) {
@@ -182,12 +197,8 @@ export function Couple({ walk, path, stations, onArrive, onNearest }) {
 
   return (
     <>
-      <Person groupRef={her} height={1.6} skin="#c99272" outfit="#9c1c32" armL={herArms[0]} armR={herArms[1]}>
-        <HerHair head={1.6 - 0.17} />
-      </Person>
-      <Person groupRef={him} height={1.76} skin="#b5805d" outfit="#e6dac6" armL={himArms[0]} armR={himArms[1]}>
-        <HisHair head={1.76 - 0.17} />
-      </Person>
+      <Figure parts={herParts} dims={HER} refs={her} />
+      <Figure parts={himParts} dims={HIM} refs={him} />
     </>
   );
 }

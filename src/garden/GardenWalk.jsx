@@ -78,7 +78,7 @@ export default function GardenWalk({ onExit }) {
   const { path, list } = stations;
 
   const walk = React.useRef({
-    s: 0, target: 0, him: 0, dir: 1, moving: false, lane: 0.36,
+    s: 0, target: 0, him: 0, dir: 1, moving: false,
     pendingOpen: null, facing: null, orbit: 0, zoom: 1, dragging: false,
     nearSide: 0, nearKind: null, lastDrag: -1e9,
   });
