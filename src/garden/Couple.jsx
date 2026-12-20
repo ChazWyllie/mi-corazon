@@ -4,13 +4,11 @@
 import React from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { buildHer, buildHim, HER, HIM } from './characters.js';
 import { glowTexture } from './textures.js';
 
 const SPEED = 2.6; // meters per second
 const WALK_LANE = 0.15; // each one's distance from the path center while walking
 const PAIR_GAP = 0.33; // each one's distance from the middle when standing together
-const REACH = { her: 0.25, him: 0.21 }; // inner arm angle when holding hands
 const FACE_TURN = 0.6; // how far they turn toward a station, 1 = fully
 
 const noop = () => null;
@@ -26,7 +24,14 @@ function Parts({ list }) {
   ));
 }
 
-function Figure({ parts, dims, refs }) {
+// Inner arm angle that brings each hand halfway across the gap between
+// their shoulders when they stand together.
+function reachFor(own, other) {
+  const gap = 2 * PAIR_GAP - own.shoulder[0] - other.shoulder[0];
+  return Math.asin(Math.min(0.9, (gap / 2 + 0.005) / own.handDrop));
+}
+
+export function Figure({ parts, dims, refs }) {
   const [sx, sy] = dims.shoulder;
   const [hx, hy] = dims.hip;
   const shadow = React.useMemo(() => new THREE.MeshBasicMaterial({
@@ -46,15 +51,19 @@ function Figure({ parts, dims, refs }) {
   );
 }
 
-const useFigureRefs = () => ({
+export const useFigureRefs = () => ({
   root: React.useRef(), armL: React.useRef(), armR: React.useRef(),
   legL: React.useRef(), legR: React.useRef(), shadow: React.useRef(),
 });
 
-// walk: shared mutable state, read by the camera too.
-export function Couple({ walk, path, stations, onArrive, onNearest }) {
-  const herParts = React.useMemo(buildHer, []);
-  const himParts = React.useMemo(buildHim, []);
+// walk: shared mutable state, read by the camera too. her and him are looks
+// from ./variants/.
+export function Couple({ walk, path, stations, onArrive, onNearest, her: herLook, him: himLook }) {
+  const herParts = React.useMemo(() => herLook.build(), [herLook]);
+  const himParts = React.useMemo(() => himLook.build(), [himLook]);
+  const HER = herLook.dims;
+  const HIM = himLook.dims;
+  const REACH = React.useMemo(() => ({ her: reachFor(HER, HIM), him: reachFor(HIM, HER) }), [HER, HIM]);
   const her = useFigureRefs();
   const him = useFigureRefs();
   const nearestId = React.useRef(null);
@@ -177,14 +186,15 @@ export function Couple({ walk, path, stations, onArrive, onNearest }) {
         arm.rotation.z = restZ + (innerSign * reach - restZ) * h;
         arm.rotation.x = swing * 0.45 * dir * (1 - h) - 0.12 * h;
       }
-      if (isHer) {
-        // Feet peek out from under the dress, a little sway at the hips.
+      if (dims.legs === 'slide') {
+        // Feet peek out from under a long skirt, a little sway at the hips.
         refs.legL.current.position.z = Math.sin(phase) * 0.11 * s.step;
         refs.legR.current.position.z = -Math.sin(phase) * 0.11 * s.step;
         g.rotation.z = Math.sin(phase) * 0.025 * s.step;
       } else {
         refs.legL.current.rotation.x = -swing * 0.5;
         refs.legR.current.rotation.x = swing * 0.5;
+        g.rotation.z = Math.sin(phase) * 0.012 * s.step;
       }
     }
 

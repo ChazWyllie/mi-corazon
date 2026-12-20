@@ -9,6 +9,7 @@ import { makePath, placeStations } from './path.js';
 import { World, SKY } from './World.jsx';
 import { Station } from './Stations.jsx';
 import { Couple } from './Couple.jsx';
+import { loadVariant, pickedIds } from './variants/index.js';
 import { CameraRig } from './CameraRig.jsx';
 import { Overlay } from './Overlay.jsx';
 
@@ -69,6 +70,20 @@ const KIND_HINT = {
   heart: 'toca para abrir',
 };
 
+// The two looks to show, loaded before the couple appears.
+function useLooks() {
+  const [looks, setLooks] = React.useState(null);
+  React.useEffect(() => {
+    const ids = pickedIds();
+    let live = true;
+    Promise.all([loadVariant(ids.her), loadVariant(ids.him)])
+      .then(([her, him]) => { if (live) setLooks({ her, him }); })
+      .catch((e) => console.error(e));
+    return () => { live = false; };
+  }, []);
+  return looks;
+}
+
 export default function GardenWalk({ onExit }) {
   const stations = React.useMemo(() => {
     const timeline = buildTimeline({ letters: LETTERS, upcoming: UPCOMING, memories: MEMORIES });
@@ -83,6 +98,7 @@ export default function GardenWalk({ onExit }) {
     nearSide: 0, nearKind: null, lastDrag: -1e9,
   });
   const [nearestId, setNearestId] = React.useState(null);
+  const looks = useLooks();
   const [open, setOpen] = React.useState(null);
   const [walked, setWalked] = React.useState(false);
   const [lost, setLost] = React.useState(false);
@@ -197,7 +213,7 @@ export default function GardenWalk({ onExit }) {
           {list.map((node) => (
             <Station key={node.id} node={node} active={node.id === nearestId} onTap={onStationTap} />
           ))}
-          <Couple walk={walk} path={path} stations={list} onArrive={onArrive} onNearest={setNearestId} />
+          {looks && <Couple walk={walk} path={path} stations={list} onArrive={onArrive} onNearest={setNearestId} her={looks.her} him={looks.him} />}
           <CameraRig walk={walk} path={path} />
           {DEV && <DevStats out={statsRef} walk={walk} list={list} />}
         </Canvas>

@@ -31,9 +31,13 @@ order (`src/garden/timeline.js`): letters by `dateISO`, sealed letters by
 the dated stops until they get one. The code is in `src/garden/` and only
 downloads when `#paseo` is opened.
 
-The two characters are built in `src/garden/characters.js`. Their colors
-(skin, hair, outfits) are in `LOOKS` at the top of that file: change a hex
-value there to change a look.
+The two characters come from `src/garden/variants/`: one file per look
+(42 so far, outfits from the photos plus hair and style studies). `CHOSEN` in
+`variants/index.js` sets which two the garden shows. To try others, add
+`?her=<id>&him=<id>` to the garden URL, for example
+`?her=her-xmas-sweater&him=him-xmas-sweater#paseo`. Only the two in use are
+downloaded. `npm run dev` and `/lookbook.html` show any look up close; see
+`src/garden/variants/README.md`.
 
 ## Add a letter
 
