@@ -5,3 +5,6 @@ public/photos/
 .DS_Store
 *.log
 .env*
+
+# Rocketbox sources and scratch for tools/people
+tools/people/build/
