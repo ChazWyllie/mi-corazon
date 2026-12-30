@@ -1,0 +1,30 @@
+{
+ "photo": "photos/jardin-card.jpeg",
+ "pick": [
+  555,
+  669
+ ],
+ "shape": 0.7,
+ "depth": 0.4,
+ "mirror": "left",
+ "mirrorFrom": 0.008,
+ "keepEyes": true,
+ "eyeKeep": 0.85,
+ "eyeFlat": 0.45,
+ "eyeBelow": 1.4,
+ "skip": [
+  "eyes",
+  "lips"
+ ],
+ "skipLips": true,
+ "relight": 0.45,
+ "skin": [
+  64,
+  17,
+  26
+ ],
+ "lightness": 1.0,
+ "hair": "#17110e",
+ "lipKeep": 0.013,
+ "darkCut": 28
+}

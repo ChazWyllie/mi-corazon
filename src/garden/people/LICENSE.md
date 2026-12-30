@@ -3,7 +3,9 @@
 The `.glb` files here are made from avatars and motion-capture clips in the
 Microsoft Rocketbox library (https://github.com/microsoft/Microsoft-Rocketbox).
 They were changed for this site: heads swapped between avatars, hair grown or
-tinted, clothes and eyes recolored, clips retargeted and baked.
+tinted, clothes and eyes recolored, clips retargeted and baked, and for
+her-real-photo and him-real-photo, faces reshaped and painted from our own
+photos.
 
 Their license follows.
 

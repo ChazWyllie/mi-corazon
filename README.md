@@ -32,10 +32,12 @@ the dated stops until they get one. The code is in `src/garden/` and only
 downloads when `#paseo` is opened.
 
 The two characters come from `src/garden/variants/`: one file per look.
-Six are realistic (`her-real-*`, `him-real-*`): rigged models in
+Eight are realistic (`her-real-*`, `him-real-*`): rigged models in
 `src/garden/people/` with motion-capture walk and idle clips, made from the
 MIT-licensed Microsoft Rocketbox avatars (notice in
-`src/garden/people/LICENSE.md`). The other 42 are low-poly, built in code.
+`src/garden/people/LICENSE.md`). The two in use, `her-real-photo` and
+`him-real-photo`, have faces fitted to the photos in `photos/`
+(`tools/people/README.md`). The other 42 are low-poly, built in code.
 `CHOSEN` in `variants/index.js` sets which two the garden shows; if a
 realistic model fails to download, the garden falls back to `FALLBACK`. To try others, add
 `?her=<id>&him=<id>` to the garden URL, for example

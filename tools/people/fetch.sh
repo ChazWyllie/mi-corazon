@@ -10,11 +10,12 @@ if [ ! -d "$clone/.git" ]; then
   git clone --filter=blob:none --no-checkout --depth 1 \
     https://github.com/microsoft/Microsoft-Rocketbox.git "$clone"
 fi
-avatars="Female_Adult_08 Female_Adult_11 Female_Adult_15 Male_Adult_01 Male_Adult_04 Male_Adult_08"
+avatars="Female_Adult_08 Female_Adult_11 Female_Adult_15 Male_Adult_01 Male_Adult_02 Male_Adult_04 Male_Adult_08"
 for a in $avatars; do
   mkdir -p "$root/src/$a"
   dir="Assets/Avatars/Adults/$a"
-  for f in "Export/$a.fbx" $(git -C "$clone" ls-tree --name-only HEAD "$dir/Textures/" | sed "s|^$dir/||"); do
+  { echo "Export/$a.fbx"; git -C "$clone" ls-tree --name-only HEAD "$dir/Textures/" | sed "s|^$dir/||"; } |
+  while IFS= read -r f; do
     out="$root/src/$a/$(basename "$f")"
     [ -s "$out" ] || git -C "$clone" show "HEAD:$dir/$f" > "$out"
   done

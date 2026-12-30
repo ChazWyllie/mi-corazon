@@ -30,6 +30,7 @@ spec keys:
 """
 import bpy, bmesh, sys, os, json, math, colorsys
 import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from PIL import Image, ImageDraw
 from mathutils import Vector
 
@@ -121,12 +122,41 @@ def prune_slots(M):
     print('materials', [m.name for m in M.data.materials])
 
 
+def head_shells(bm, hi, min_size=0.06):
+    """Faces of the head material that are not the skin: hair shells and
+    the like (big pieces apart from the biggest one)."""
+    faces = [f for f in bm.faces if f.material_index == hi]
+    seen, pieces = set(), []
+    for f in faces:
+        if f.index in seen:
+            continue
+        stack, piece = [f], []
+        seen.add(f.index)
+        while stack:
+            g = stack.pop(); piece.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h.material_index == hi and h.index not in seen:
+                        seen.add(h.index); stack.append(h)
+        pieces.append(piece)
+    pieces.sort(key=len, reverse=True)
+    out = []
+    for piece in pieces[1:]:
+        co = [v.co for g in piece for v in g.verts]
+        lo = Vector((min(c.x for c in co), min(c.y for c in co), min(c.z for c in co)))
+        hi_ = Vector((max(c.x for c in co), max(c.y for c in co), max(c.z for c in co)))
+        if (hi_ - lo).length >= min_size:
+            out += piece
+    return out
+
+
 A, M = load_avatar(spec['base'], 'Av')
 E = eyes(A)
 head_top = max((M.matrix_world @ v.co).z for v in M.data.vertices)
 print('eyes', tuple(round(v, 3) for v in E), 'top', round(head_top, 3))
 
 # --- Head swap: another avatar's head and hair on this body ---------------
+E_HEAD = E.copy()
 if spec.get('headFrom'):
     D, DM = load_avatar(spec['headFrom'], 'Donor')
     hi, oi = mat_index(M, '_head'), mat_index(M, '_opacity')
@@ -148,6 +178,7 @@ if spec.get('headFrom'):
               and any(e.is_boundary and all(f.material_index == dhi for f in e.link_faces) for e in v.link_edges)]
     cd = sum((v.co for v in seam_d), Vector()) / len(seam_d)
     shift = cb - cd
+    E_HEAD = ED + shift  # where the new head's eyes are now
     for v in dm.verts:
         v.co += shift
     # Close the seam: each donor neck vertex lands on the nearest body one.
@@ -177,6 +208,14 @@ if spec.get('dropHair'):
     bmesh.ops.delete(bm, geom=kill, context='FACES')
     bm.to_mesh(M.data); bm.free()
     print('dropped base hair faces', len(kill))
+if spec.get('dropShells'):
+    bm = bmesh.new(); bm.from_mesh(M.data)
+    bm.faces.ensure_lookup_table()
+    kill = head_shells(bm, mat_index(M, '_head'))
+    bmesh.ops.delete(bm, geom=kill, context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bm.to_mesh(M.data); bm.free()
+    print('dropped base hair shells', len(kill))
 
 # --- Hair: borrow cards from another avatar -------------------------------
 hair_mats = []
@@ -186,13 +225,18 @@ if spec.get('hairFrom'):
     oi = mat_index(DM, '_opacity')
     bm = bmesh.new(); bm.from_mesh(DM.data)
     keep = set(opacity_faces(bm, oi, ED, want_scalp=True))  # scalp hair only
+    dhi = mat_index(DM, '_head')
+    if spec.get('hairShells'):
+        # Long hair is partly a solid shell drawn with the donor's head texture.
+        keep |= set(head_shells(bm, dhi))
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if f not in keep], context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
     # Fit: move from the donor's eye frame to the base's, then scale.
     sc = Vector(spec.get('hairScale', [1, 1, 1]))
     lift = spec.get('hairLift', 0.0)
     for v in bm.verts:
         p = v.co - ED
-        v.co = E + Vector((p.x * sc.x, p.y * sc.y, p.z * sc.z + lift))
+        v.co = E_HEAD + Vector((p.x * sc.x, p.y * sc.y, p.z * sc.z + lift))
     # Trim: below a height that depends on the direction around the head.
     tr = spec.get('hairTrim')
     if tr:
@@ -222,6 +266,21 @@ if spec.get('hairFrom'):
         print('trimmed hair faces', len(dead))
     bm.to_mesh(DM.data); bm.free()
     hair_mats = [m for m in DM.data.materials if m.name.lower().endswith('_opacity')]
+    if spec.get('hairShells'):
+        # Its own material and texture file, so face edits never touch it.
+        sm = DM.data.materials[dhi]
+        sm.name = sm.name.rsplit('_', 1)[0] + '_shell'
+        for nd in sm.node_tree.nodes:
+            if nd.type == 'TEX_IMAGE' and nd.image:
+                src = bpy.path.abspath(nd.image.filepath)
+                if '_color.' not in os.path.basename(src):
+                    sm.node_tree.nodes.remove(nd)  # no normal map for the shell
+                    continue
+                dst = os.path.join(WORK, os.path.basename(src).replace('_head_', '_shell_'))
+                if not os.path.exists(dst):
+                    Image.open(src).save(dst)
+                nd.image = bpy.data.images.load(dst)
+        hair_mats.append(sm)
     # Join into the base mesh (vertex groups merge by bone name).
     for mod in DM.modifiers:
         DM.modifiers.remove(mod)
@@ -232,6 +291,57 @@ if spec.get('hairFrom'):
     bpy.ops.object.join()
     bpy.data.objects.remove(D)
     prune_slots(M)
+
+# --- Likeness from a photo (see face.py) ----------------------------------
+# dump: write the mesh for face.py and stop. face.shape: move vertices by the
+# offsets face.py computed (same vertex order, so this runs at the same step).
+SPEC_DIR = os.path.dirname(os.path.abspath(sys.argv[1]))
+
+
+def spec_path(p):
+    return p if os.path.isabs(p) else os.path.join(SPEC_DIR, p)
+
+
+def head_color_path():
+    m = M.data.materials[mat_index(M, '_head')]
+    for n in m.node_tree.nodes:
+        if n.type == 'TEX_IMAGE' and n.image and '_color.' in os.path.basename(n.image.filepath):
+            return bpy.path.abspath(n.image.filepath)
+
+
+FACE = dict(spec.get('face') or {})
+DUMP = os.environ.get('RB_DUMP') or spec.get('dump')
+if FACE.get('dir') and not DUMP:
+    # face.py's output for this look: offsets, painted head, skin tones.
+    fdir = spec_path(FACE['dir'])
+    FACE.setdefault('shape', os.path.join(fdir, 'shape.npz'))
+    FACE.setdefault('texture', os.path.join(fdir, 'head.jpg'))
+    info = json.load(open(os.path.join(fdir, 'info.json')))
+    FACE.setdefault('skinFrom', info['skin_from'])
+    FACE.setdefault('skinTo', info['skin_to'])
+if FACE.get('shape') and not DUMP:
+    d = np.load(spec_path(FACE['shape']))
+    delta = d['delta']
+    assert len(delta) == len(M.data.vertices), 'vertex count changed since the dump'
+    for v, dv in zip(M.data.vertices, delta):
+        v.co += Vector(dv)
+    M.data.update()
+    print('face shape applied, max move', round(float(np.abs(delta).max()), 4))
+
+if DUMP:
+    me = M.data
+    me.calc_loop_triangles()
+    uvl = me.uv_layers.active.data
+    tris = np.array([t.vertices[:] for t in me.loop_triangles], dtype=np.int32)
+    tuv = np.array([[uvl[l].uv[:] for l in t.loops] for t in me.loop_triangles], dtype=np.float32)
+    tmat = np.array([t.material_index for t in me.loop_triangles], dtype=np.int32)
+    V = np.array([(M.matrix_world @ v.co)[:] for v in me.vertices], dtype=np.float32)
+    np.savez(DUMP, V=V, tris=tris, tuv=tuv, tmat=tmat,
+             mats=np.array([m.name for m in me.materials]), eyes=np.array(E[:]),
+             leye=np.array(bone_head(A, 'Bip01 LEye')[:]), reye=np.array(bone_head(A, 'Bip01 REye')[:]),
+             head_color=head_color_path())
+    print('dumped', DUMP, len(V), 'verts', len(tris), 'tris')
+    sys.exit(0)
 
 # --- Hair: grow curly clumps on the scalp -----------------------------------
 if spec.get('curls'):
@@ -476,7 +586,7 @@ def soften(mask, px=2):
 
 def kind_of(img_name):
     n = img_name.lower()
-    for k in ('body', 'head', 'opacity'):
+    for k in ('body', 'head', 'opacity', 'shell'):
         if f'_{k}_' in n or n.startswith(k):
             return k
     return '?'
@@ -492,7 +602,16 @@ for m in M.data.materials:
         src = bpy.path.abspath(img.filepath)
         base = os.path.basename(src)
         if not os.path.exists(src):
-            print('missing image', src); continue
+            # Drop it: an image without a file breaks the exported model.
+            print('missing image', src)
+            for mm in M.data.materials:
+                for nd in list(mm.node_tree.nodes):
+                    if nd.type == 'TEX_IMAGE' and nd.image == img:
+                        mm.node_tree.nodes.remove(nd)
+            continue
+        kind0 = kind_of(base)
+        if kind0 == 'head' and '_color.' in base and FACE.get('texture'):
+            src = spec_path(FACE['texture'])
         pil = Image.open(src)
         is_color = '_color.' in base
         mode = 'RGBA' if pil.mode == 'RGBA' else 'RGB'
@@ -501,6 +620,15 @@ for m in M.data.materials:
             arr = np.asarray(pil, dtype=np.float32) / 255
             rgb = arr[..., :3]
             kind = kind_of(base)
+            if kind == 'body' and FACE.get('skinFrom') and FACE.get('skinTo'):
+                # Body skin to the painted face's tone: find this texture's own
+                # skin near the head's original tone, then move it.
+                from face import srgb_to_lab, lab_to_srgb, skin_mask
+                lab = srgb_to_lab(rgb)
+                near = skin_mask(lab, np.array(FACE['skinFrom']), 28) > 0.5
+                ref = lab[near].mean(0) if near.sum() > 500 else np.array(FACE['skinFrom'])
+                m = skin_mask(lab, ref, FACE.get('skinTol', 20))[..., None]
+                rgb = lab_to_srgb(lab + m * (np.array(FACE['skinTo']) - ref))
             rules = list(spec.get('recolor', []))
             if spec.get('eyes'):
                 rules.append({'tex': 'head', 'circle': [0.2633, 0.9326, 0.019], 'to': spec['eyes'], 'gain': 1.2})
@@ -508,6 +636,12 @@ for m in M.data.materials:
                 if r['tex'] == kind:
                     rgb = colorize(rgb, soften(hsv_mask(rgb, r), 1), r['to'], r.get('gain', 1.0))
             tint = spec.get('hairTint')
+            if tint and kind == 'shell':
+                si = mat_index(M, '_shell')
+                uvl = M.data.uv_layers.active.data
+                polys = [[(uvl[li].uv.x, 1 - uvl[li].uv.y) for li in p_.loop_indices]
+                         for p_ in M.data.polygons if p_.material_index == si]
+                rgb = colorize(rgb, soften(raster(polys, TEX), 2), tint, spec.get('hairGain', 1.0))
             if tint and kind == 'opacity':
                 own = img in [n.image for hm in hair_mats for n in hm.node_tree.nodes if n.type == 'TEX_IMAGE']
                 if own or spec.get('tintBaseCards'):
@@ -540,6 +674,11 @@ for m in M.data.materials:
     bsdf.inputs['Specular IOR Level'].default_value = 0.35 if head else (0.15 if opac else 0.4)
     bsdf.inputs['Roughness'].default_value = 0.62 if head else (0.85 if opac else spec.get('bodyRough', 0.8))
     m.use_backface_culling = not n.endswith('_opacity')
+    if head and 'headNormal' in spec:
+        # Softer skin relief: the base face's folds age a painted face.
+        for node in nt.nodes:
+            if node.type == 'NORMAL_MAP':
+                node.inputs['Strength'].default_value = spec['headNormal']
 
 # --- Animation ----------------------------------------------------------------
 rest_pelvis_z = bone_head(A, 'Bip01 Pelvis').z

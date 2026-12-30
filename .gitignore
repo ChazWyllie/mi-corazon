@@ -8,3 +8,4 @@ public/photos/
 
 # Rocketbox sources and scratch for tools/people
 tools/people/build/
+tools/people/__pycache__/

@@ -1,0 +1,28 @@
+{
+ "photo": "photos/christmas-tree.jpeg",
+ "pick": [
+  553,
+  662
+ ],
+ "shape": 1.0,
+ "mirror": "left",
+ "relight": 0.25,
+ "skin": [
+  74,
+  20,
+  18
+ ],
+ "skip": [
+  "eyes"
+ ],
+ "keepEyes": true,
+ "eyeKeep": 0.75,
+ "mirrorFrom": 0.035,
+ "lightness": 1.0,
+ "depth": 1.0,
+ "eyeFlat": 0.4,
+ "smooth": 4,
+ "hair": "#1f1511",
+ "eyeShape": 0.5,
+ "eyeBelow": 1.6
+}

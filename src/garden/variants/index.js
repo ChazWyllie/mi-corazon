@@ -5,7 +5,7 @@ import { loadModel } from '../people.js';
 
 const files = import.meta.glob(['./her-*.js', './him-*.js']);
 
-export const CHOSEN = { her: 'her-real-copper', him: 'him-real-curls' };
+export const CHOSEN = { her: 'her-real-photo', him: 'him-real-photo' };
 // Shown if a realistic model fails to download.
 export const FALLBACK = { her: 'her-nye-copper', him: 'him-nye-black' };
 
