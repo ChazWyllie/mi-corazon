@@ -5,13 +5,18 @@ import React from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { glowTexture } from './textures.js';
+import { makeRig, stepRig, reach as reachHand } from './people.js';
 
 const SPEED = 2.6; // meters per second
+const REAL_SPEED = 1.6; // realistic people walk at a real pace
 const WALK_LANE = 0.15; // each one's distance from the path center while walking
 const PAIR_GAP = 0.33; // each one's distance from the middle when standing together
+const REAL_GAP = 0.27; // the same for realistic people, who stand closer
+const LIGHT = 5; // the warm light that follows realistic people
 const FACE_TURN = 0.6; // how far they turn toward a station, 1 = fully
 
 const noop = () => null;
+const HAND = { her: new THREE.Vector3(), him: new THREE.Vector3(), pole: new THREE.Vector3() };
 const ease = (k) => k * k * (3 - 2 * k);
 const turn = (from, to, k) => {
   const d = Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -26,8 +31,8 @@ function Parts({ list }) {
 
 // Inner arm angle that brings each hand halfway across the gap between
 // their shoulders when they stand together.
-function reachFor(own, other) {
-  const gap = 2 * PAIR_GAP - own.shoulder[0] - other.shoulder[0];
+function reachFor(own, other, pairGap) {
+  const gap = 2 * pairGap - own.shoulder[0] - other.shoulder[0];
   return Math.asin(Math.min(0.9, (gap / 2 + 0.005) / own.handDrop));
 }
 
@@ -51,6 +56,27 @@ export function Figure({ parts, dims, refs }) {
   );
 }
 
+// A realistic person: the rigged model plus the same blob shadow.
+export function RealFigure({ rig, refs }) {
+  const shadow = React.useMemo(() => new THREE.MeshBasicMaterial({
+    color: '#000000', map: glowTexture(), transparent: true, opacity: 0.5, depthWrite: false,
+  }), []);
+  return (
+    <group ref={refs.root}>
+      <primitive object={rig.scene} />
+      <mesh ref={refs.shadow} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]} material={shadow} raycast={noop} renderOrder={-1}>
+        <planeGeometry args={[0.95, 0.95]} />
+      </mesh>
+    </group>
+  );
+}
+
+// Sizes the hand-holding math needs, for a realistic look.
+function realDims(rig) {
+  const h = rig.height;
+  return { height: h, shoulder: [0.11 * h, 0.82 * h], handDrop: 0.36 * h };
+}
+
 export const useFigureRefs = () => ({
   root: React.useRef(), armL: React.useRef(), armR: React.useRef(),
   legL: React.useRef(), legR: React.useRef(), shadow: React.useRef(),
@@ -59,11 +85,18 @@ export const useFigureRefs = () => ({
 // walk: shared mutable state, read by the camera too. her and him are looks
 // from ./variants/.
 export function Couple({ walk, path, stations, onArrive, onNearest, her: herLook, him: himLook }) {
-  const herParts = React.useMemo(() => herLook.build(), [herLook]);
-  const himParts = React.useMemo(() => himLook.build(), [himLook]);
-  const HER = herLook.dims;
-  const HIM = himLook.dims;
-  const REACH = React.useMemo(() => ({ her: reachFor(HER, HIM), him: reachFor(HIM, HER) }), [HER, HIM]);
+  const herParts = React.useMemo(() => (herLook.build ? herLook.build() : null), [herLook]);
+  const himParts = React.useMemo(() => (himLook.build ? himLook.build() : null), [himLook]);
+  const herRig = React.useMemo(() => (herLook.gltf ? makeRig(herLook.gltf, herLook) : null), [herLook]);
+  const himRig = React.useMemo(() => (himLook.gltf ? makeRig(himLook.gltf, himLook) : null), [himLook]);
+  React.useEffect(() => () => { herRig?.mixer.stopAllAction(); himRig?.mixer.stopAllAction(); }, [herRig, himRig]);
+  const HER = React.useMemo(() => (herRig ? realDims(herRig) : herLook.dims), [herRig, herLook]);
+  const HIM = React.useMemo(() => (himRig ? realDims(himRig) : himLook.dims), [himRig, himLook]);
+  const real = Boolean(herRig || himRig);
+  const maxSpeed = real ? REAL_SPEED : SPEED;
+  const gap = real ? REAL_GAP : PAIR_GAP;
+  const REACH = React.useMemo(() => ({ her: reachFor(HER, HIM, gap), him: reachFor(HIM, HER, gap) }), [HER, HIM, gap]);
+  const glow = React.useRef();
   const her = useFigureRefs();
   const him = useFigureRefs();
   const nearestId = React.useRef(null);
@@ -71,7 +104,7 @@ export function Couple({ walk, path, stations, onArrive, onNearest, her: herLook
   const fh = React.useMemo(() => ({}), []);
   // pair: 0 walking, 1 standing together. side: which side she stands on.
   const st = React.useMemo(() => ({
-    pair: 1, side: 1, face: null, wasMoving: true,
+    pair: 1, side: 1, face: null, wasMoving: true, handY: 0.85, need: { her: 0, him: 0 },
     her: { x: 0, z: 0, ready: false, step: 0, hold: 0 },
     him: { x: 0, z: 0, ready: false, step: 0, hold: 0 },
   }), []);
@@ -84,7 +117,7 @@ export function Couple({ walk, path, stations, onArrive, onNearest, her: herLook
     // Her: move along the path toward the target, slowing down at the end.
     const d = w.target - w.s;
     if (Math.abs(d) > 0.005) {
-      const speed = Math.min(SPEED, 0.5 + Math.abs(d) * 1.8);
+      const speed = Math.min(maxSpeed, 0.5 + Math.abs(d) * 1.8);
       w.s += Math.sign(d) * Math.min(Math.abs(d), speed * dt);
       w.dir = Math.sign(d);
       w.moving = true;
@@ -144,16 +177,37 @@ export function Couple({ walk, path, stations, onArrive, onNearest, her: herLook
     st.pair += ((w.moving ? 0 : 1) - st.pair) * (1 - Math.exp(-dt * (w.moving ? 6 : 2.2)));
     const k = ease(Math.min(1, st.pair));
 
-    const herX = herWX + (f.x + ox * PAIR_GAP * st.side - herWX) * k;
-    const herZ = herWZ + (f.z + oz * PAIR_GAP * st.side - herWZ) * k;
-    const himX = himWX + (f.x - ox * PAIR_GAP * st.side - himWX) * k;
-    const himZ = himWZ + (f.z - oz * PAIR_GAP * st.side - himWZ) * k;
+    const herX = herWX + (f.x + ox * gap * st.side - herWX) * k;
+    const herZ = herWZ + (f.z + oz * gap * st.side - herWZ) * k;
+    const himX = himWX + (f.x - ox * gap * st.side - himWX) * k;
+    const himZ = himWZ + (f.z - oz * gap * st.side - himWZ) * k;
 
     // Hands meet once they stand together. Her inner hand is the one
     // toward him.
     const holding = !w.moving && st.pair > 0.75 ? 1 : 0;
     st.her.hold += (holding - st.her.hold) * (1 - Math.exp(-dt * (holding ? 3 : 10)));
     st.him.hold = st.her.hold;
+
+    // Realistic hands meet a little in front of the point between them.
+    const fwdX = Math.sin(st.face);
+    const fwdZ = Math.cos(st.face);
+    // As low as both arms allow (from last frame), never below a relaxed hand.
+    const handGoal = Math.max(0.47 * Math.min(HER.height, HIM.height), Math.max(st.need.her, st.need.him) + 0.015);
+    st.handY += (handGoal - st.handY) * (1 - Math.exp(-dt * 6));
+    const handY = st.handY;
+    const midX = (herX + himX) / 2 + fwdX * 0.07;
+    const midZ = (herZ + himZ) / 2 + fwdZ * 0.07;
+    const apart = Math.hypot(herX - himX, herZ - himZ) || 1;
+    const towardHerX = (herX - himX) / apart;
+    const towardHerZ = (herZ - himZ) / apart;
+    HAND.her.set(midX + towardHerX * 0.025, handY, midZ + towardHerZ * 0.025);
+    HAND.him.set(midX - towardHerX * 0.025, handY, midZ - towardHerZ * 0.025);
+    HAND.pole.set(-fwdX, -0.35, -fwdZ);
+    // A warm light that walks with them, a little behind (camera side).
+    if (glow.current) {
+      const back = w.moving ? -w.dir : -1;
+      glow.current.position.set(midX + f.tx * back * 1.3, 2.4, midZ + f.tz * back * 1.3);
+    }
 
     animate(her, st.her, herX, herZ, w.moving ? ahead : st.face, w.moving, true);
     animate(him, st.him, himX, himZ, st.face, null, false);
@@ -169,6 +223,19 @@ export function Couple({ walk, path, stations, onArrive, onNearest, her: herLook
       const yawGoal = stepping && speed > 0.05 && !isHer ? Math.atan2(dx, dz) : restYaw;
       g.rotation.y = turn(g.rotation.y, yawGoal, 1 - Math.exp(-dt * 8));
       s.step += ((stepping ? 1 : 0) - s.step) * (1 - Math.exp(-dt * 8));
+      const rig = isHer ? herRig : himRig;
+      if (rig) {
+        g.position.set(x, 0, z);
+        s.x = x; s.z = z;
+        s.v = (s.v || 0) + (speed - (s.v || 0)) * (1 - Math.exp(-dt * 10));
+        stepRig(rig, s.step, s.v, dt);
+        g.updateMatrixWorld(true);
+        // Her inner hand is the one toward him: her right when she stands
+        // on the +x side, his left then.
+        const side = (st.side > 0) === isHer ? 'R' : 'L';
+        st.need[isHer ? 'her' : 'him'] = reachHand(rig, side, isHer ? HAND.her : HAND.him, HAND.pole, ease(s.hold));
+        return;
+      }
       const phase = t * 9 + (isHer ? 0 : 1.3);
       const bob = Math.abs(Math.sin(phase)) * 0.045 * s.step;
       g.position.set(x, bob, z);
@@ -207,8 +274,9 @@ export function Couple({ walk, path, stations, onArrive, onNearest, her: herLook
 
   return (
     <>
-      <Figure parts={herParts} dims={HER} refs={her} />
-      <Figure parts={himParts} dims={HIM} refs={him} />
+      {herRig ? <RealFigure rig={herRig} refs={her} /> : <Figure parts={herParts} dims={HER} refs={her} />}
+      {himRig ? <RealFigure rig={himRig} refs={him} /> : <Figure parts={himParts} dims={HIM} refs={him} />}
+      {real && <pointLight ref={glow} color="#ffd3a1" intensity={LIGHT} distance={7} decay={1.6} />}
     </>
   );
 }

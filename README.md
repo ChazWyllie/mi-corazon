@@ -31,9 +31,13 @@ order (`src/garden/timeline.js`): letters by `dateISO`, sealed letters by
 the dated stops until they get one. The code is in `src/garden/` and only
 downloads when `#paseo` is opened.
 
-The two characters come from `src/garden/variants/`: one file per look
-(42 so far, outfits from the photos plus hair and style studies). `CHOSEN` in
-`variants/index.js` sets which two the garden shows. To try others, add
+The two characters come from `src/garden/variants/`: one file per look.
+Six are realistic (`her-real-*`, `him-real-*`): rigged models in
+`src/garden/people/` with motion-capture walk and idle clips, made from the
+MIT-licensed Microsoft Rocketbox avatars (notice in
+`src/garden/people/LICENSE.md`). The other 42 are low-poly, built in code.
+`CHOSEN` in `variants/index.js` sets which two the garden shows; if a
+realistic model fails to download, the garden falls back to `FALLBACK`. To try others, add
 `?her=<id>&him=<id>` to the garden URL, for example
 `?her=her-xmas-sweater&him=him-xmas-sweater#paseo`. Only the two in use are
 downloaded. `npm run dev` and `/lookbook.html` show any look up close; see

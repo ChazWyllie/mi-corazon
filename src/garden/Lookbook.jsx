@@ -5,8 +5,9 @@
 // Not part of the built site.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { Canvas, useThree } from '@react-three/fiber';
-import { Couple, Figure, useFigureRefs } from './Couple.jsx';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Couple, Figure, RealFigure, useFigureRefs } from './Couple.jsx';
+import { makeRig, stepRig } from './people.js';
 import { loadVariant, pickedIds, VARIANT_IDS } from './variants/index.js';
 
 const q = new URLSearchParams(location.search);
@@ -44,12 +45,33 @@ function Cam({ view, height }) {
 }
 
 function Solo({ look }) {
+  return look.gltf ? <SoloReal look={look} /> : <SoloPoly look={look} />;
+}
+
+function SoloPoly({ look }) {
   const parts = React.useMemo(() => look.build(), [look]);
   const refs = useFigureRefs();
   return <Figure parts={parts} dims={look.dims} refs={refs} />;
 }
 
+function SoloReal({ look }) {
+  const rig = React.useMemo(() => makeRig(look.gltf, look), [look]);
+  const refs = useFigureRefs();
+  useFrame((_, dt) => stepRig(rig, 0, 0, Math.min(dt, 0.05)));
+  return <RealFigure rig={rig} refs={refs} />;
+}
+
 function stats(look) {
+  if (look.gltf) {
+    let draws = 0;
+    let tris = 0;
+    look.gltf.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      draws++;
+      tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+    });
+    return { id: look.id, label: look.label, draws, materials: draws, triangles: Math.round(tris) };
+  }
   const parts = look.build();
   let draws = 0;
   let tris = 0;
@@ -100,7 +122,7 @@ function App() {
       {solo
         ? <Solo look={one} />
         : <Couple walk={walk} path={path} stations={[]} onArrive={() => {}} onNearest={() => {}} her={looks.her} him={looks.him} />}
-      <Cam view={view} height={one.dims.height} />
+      <Cam view={view} height={one.dims ? one.dims.height : one.height} />
     </Canvas>
   );
 }

@@ -9,7 +9,7 @@ import { makePath, placeStations } from './path.js';
 import { World, SKY } from './World.jsx';
 import { Station } from './Stations.jsx';
 import { Couple } from './Couple.jsx';
-import { loadVariant, pickedIds } from './variants/index.js';
+import { FALLBACK, loadVariant, pickedIds } from './variants/index.js';
 import { CameraRig } from './CameraRig.jsx';
 import { Overlay } from './Overlay.jsx';
 
@@ -76,7 +76,13 @@ function useLooks() {
   React.useEffect(() => {
     const ids = pickedIds();
     let live = true;
+    // If a realistic model cannot load (a bad connection), fall back to the
+    // low-poly pair so the walk still works.
     Promise.all([loadVariant(ids.her), loadVariant(ids.him)])
+      .catch((e) => {
+        console.error(e);
+        return Promise.all([loadVariant(FALLBACK.her), loadVariant(FALLBACK.him)]);
+      })
       .then(([her, him]) => { if (live) setLooks({ her, him }); })
       .catch((e) => console.error(e));
     return () => { live = false; };

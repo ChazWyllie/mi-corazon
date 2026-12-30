@@ -47,6 +47,33 @@ export default {
 - Budget per figure: at most 24 draw calls, 14 materials, 12k triangles.
   `build()` makes one draw call per material per part.
 
+## Realistic looks
+
+A realistic look points at a rigged glTF model instead of building one:
+
+```js
+export default {
+  who: 'her',
+  label: 'Short description of the look',
+  model: new URL('../people/her-real-copper.glb', import.meta.url).href,
+  height: 1.61,          // optional: scale the model to this height, meters
+};
+```
+
+- The model must hold a `Bip01` skeleton (bone names as in Rocketbox, for
+  example `Bip01 L UpperArm`), two clips named `walk` (in place) and `idle`,
+  and extras `walkSpeed` (meters per second the walk covers) and `height` on
+  the node named `Avatar`. Materials named `*opacity*` are drawn as cut-out
+  hair and lashes.
+- `src/garden/people.js` loads it, blends walk and idle by speed, matches
+  the stride to the real speed, and bends the inner arm (two-bone reach) so
+  the hands meet when the pair stands together.
+- When either look is realistic, the pair walks at a real pace (1.6 m/s),
+  stands a little closer, and a warm light follows them.
+- The models in `../people/` were made outside this repo with Blender from
+  Rocketbox avatars: heads swapped, hair grown or tinted, clothes recolored,
+  clips retargeted. About 1.3 to 1.9 MB each; only the two in use download.
+
 ## Checking a look
 
 `npm run dev`, then open `/lookbook.html?solo=her&her=<id>` for one figure
